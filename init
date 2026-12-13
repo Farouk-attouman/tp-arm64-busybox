@@ -1,0 +1,52 @@
+#!/bin/sh
+
+mount -t proc none /proc
+mount -t sysfs none /sys
+mount -t devtmpfs none /dev
+mount -t tmpfs -o size=1m,mode=1777,nosuid,nodev,noexec none /tmp
+
+if ! mount -t ext4 -o nosuid,nodev,noexec /dev/mmcblk0p3 /var/log 2>/dev/null; then
+    mount -t tmpfs -o size=1m,nosuid,nodev,noexec none /var/log
+fi
+
+hostname rpi-arm64
+syslogd -O /var/log/messages -s 200 -b 3 -R 10.0.2.2:5514 -L
+klogd
+
+if (exec 0</dev/console) 2>/dev/null; then
+    exec 0</dev/console 1>/dev/console 2>&1
+fi
+
+ifconfig lo 127.0.0.1 up
+for essai in 1 2 3 4 5 6 7 8 9 10
+do
+    if [ -e /sys/class/net/eth0 ] || [ -e /sys/class/net/usb0 ]; then
+        break
+    fi
+    sleep 1
+done
+
+for carte in eth0 usb0
+do
+    if [ -e /sys/class/net/$carte ]; then
+        udhcpc -i $carte -s /etc/udhcpc.script -b -S
+    fi
+done
+
+ntpd -p pool.ntp.org
+
+while true
+do
+    httpd -f -v -p 80 -h /var/www -c /etc/httpd.conf -u www:www 2>&1 | logger -t httpd
+    echo "httpd arrete, relance..."
+    sleep 2
+done &
+
+echo "Systeme ARM64 demarre"
+
+while true
+do
+    /bin/sh
+    echo "Shell termine, relance..."
+    sleep 2
+done

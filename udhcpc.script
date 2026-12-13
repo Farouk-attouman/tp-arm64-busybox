@@ -1,0 +1,15 @@
+#!/bin/sh
+
+if [ "$1" = "deconfig" ]; then
+    ifconfig $interface 0.0.0.0 up
+fi
+
+if [ "$1" = "bound" ] || [ "$1" = "renew" ]; then
+    ifconfig $interface $ip netmask $subnet up
+    route add default gw $router dev $interface
+    rm -f /tmp/resolv.conf
+    for serveur in $dns
+    do
+        echo "nameserver $serveur" >> /tmp/resolv.conf
+    done
+fi
